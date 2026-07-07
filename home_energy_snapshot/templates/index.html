@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚡ Home Energy Snapshot</title>
+  <style>
+    :root {
+      --bg: #f0fdf4;
+      --bg-card: #ffffff;
+      --bg-sidebar: #064e3b;
+      --accent: #059669;
+      --accent-light: #34d399;
+      --accent-dark: #047857;
+      --teal: #0d9488;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --text-inverse: #f0fdf4;
+      --border: #d1d5db;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-lg: 0 10px 25px rgba(0,0,0,0.08), 0 4px 6px rgba(0,0,0,0.04);
+      --radius: 14px;
+      --radius-sm: 8px;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ---- Sidebar ---- */
+    .sidebar {
+      background: linear-gradient(160deg, #064e3b 0%, #065f46 50%, #047857 100%);
+      color: var(--text-inverse);
+      padding: 2rem 1.5rem;
+      position: fixed;
+      left: 0; top: 0;
+      width: 280px;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      z-index: 10;
+    }
+    .sidebar h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sidebar h1 span { display: block; font-size: 0.8rem; font-weight: 400; opacity: 0.8; margin-top: 0.25rem; }
+    .sidebar .rate-group label { font-size: 0.85rem; opacity: 0.9; display: block; margin-bottom: 0.4rem; }
+    .sidebar input[type="number"] {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 0.95rem;
+      font-family: var(--mono);
+      transition: border-color 0.2s;
+    }
+    .sidebar input[type="number"]:focus { outline: none; border-color: var(--accent-light); }
+    .sidebar .preset-section h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; margin-bottom: 0.6rem; }
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+    .preset-btn {
+      padding: 0.5rem 0.4rem;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.06);
+      color: var(--text-inverse);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.1s;
+      text-align: center;
+    }
+    .preset-btn:hover { background: rgba(52,211,153,0.2); border-color: var(--accent-light); transform: translateY(-1px); }
+    .preset-btn:active { transform: translateY(0); }
+
+    .sidebar-footer { margin-top: auto; font-size: 0.75rem; opacity: 0.6; }
+
+    /* ---- Main ---- */
+    .main { margin-left: 280px; padding: 2rem 2.5rem; max-width: 100%; }
+
+    /* ---- Top bar ---- */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+    .top-bar h2 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
+
+    .btn {
+      padding: 0.6rem 1.2rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      font-family: var(--font);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 2px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ---- Summary cards ---- */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .summary-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .summary-card:hover { box-shadow: var(--shadow-lg); }
+    .summary-card .icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .summary-card .label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+    .summary-card .value { font-size: 1.8rem; font-weight: 800; font-family: var(--mono); letter-spacing: -0.02em; margin-top: 0.2rem; }
+    .summary-card .sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+    .summary-card .accent-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-light));
+    }
+    .summary-card .accent-bar.amber { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .summary-card .accent-bar.teal { background: linear-gradient(90deg, #0d9488, #2dd4bf); }
+    .summary-card .accent-bar.red { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+    /* ---- Appliance table ---- */
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 2rem;
+    }
+    .card-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-header h3 { font-size: 1.05rem; font-weight: 700; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      padding: 0.75rem 1.5rem;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    td {
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.9rem;
+    }
+    td input, td select {
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-family: var(--mono);
+      width: 100%;
+      transition: border-color 0.2s;
+    }
+    td input:focus, td select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(5,150,105,0.12); }
+    td input.name-input { font-family: var(--font); }
+    .remove-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      cursor: pointer;
+      font-size: 1.2rem;
+      padding: 0.2rem 0.4rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    .remove-btn:hover { background: #fef2f2; }
+    .cost-cell { font-weight: 700; color: var(--accent-dark); font-family: var(--mono); }
+
+    .table-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    /* ---- Tips ---- */
+    .tips-list { list-style: none; padding: 1.5rem; }
+    .tips-list li {
+      padding: 0.85rem 1rem;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: var(--radius-sm);
+      margin-bottom: 0.6rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    /* ---- Empty state ---- */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1.5rem;
+      color: var(--text-muted);
+    }
+    .empty-state .emoji { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+    /* ---- Loading ---- */
+    .loading-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(240,253,244,0.7);
+      z-index: 999;
+      justify-content: center;
+      align-items: center;
+    }
+    .loading-overlay.show { display: flex; }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid #d1fae5;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 900px) {
+      .sidebar { position: relative; width: 100%; height: auto; flex-direction: column; }
+      .main { margin-left: 0; padding: 1.5rem; }
+      .preset-grid { grid-template-columns: repeat(3, 1fr); }
+      .summary-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .summary-grid { grid-template-columns: 1fr; }
+      .preset-grid { grid-template-columns: 1fr 1fr; }
+      table { font-size: 0.8rem; }
+      th, td { padding: 0.5rem 0.75rem; }
+    }
+
+    /* ---- Print ---- */
+    @media print {
+      .sidebar, .top-bar .actions, .table-footer, .remove-btn { display: none !important; }
+      .main { margin-left: 0; }
+      .card, .summary-card { box-shadow: none; border: 1px solid #ddd; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <h1>⚡ Energy Snapshot<span>Analyze your electricity usage</span></h1>
+
+    <div class="rate-group">
+      <label for="rate">Your $/kWh rate</label>
+      <input type="number" id="rate" step="0.001" min="0" value="{{ default_rate }}" />
+    </div>
+
+    <div class="preset-section">
+      <h3>Quick Add Appliances</h3>
+      <div class="preset-grid" id="presetGrid"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      Rates and estimates are approximate. Check your utility bill for exact pricing.
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="top-bar">
+      <h2>📊 Your Energy Snapshot</h2>
+      <div class="actions" style="display:flex; gap:0.6rem;">
+        <button class="btn btn-ghost" onclick="window.print()">🖨️ Print</button>
+        <button class="btn btn-primary" onclick="analyze()">Calculate</button>
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="summary-grid" id="summaryGrid">
+      <div class="summary-card">
+        <div class="icon">⚡</div>
+        <div class="label">Monthly Usage</div>
+        <div class="value" id="totalKwh">—</div>
+        <div class="sub">kWh</div>
+        <div class="accent-bar"></div>
+      </div>
+      <div class="summary-card">
+        <div class="icon">💵</div>
+        <div class="label">Monthly Cost</div>
+        <div class="value" id="totalCost">—</div>
+        <div class="sub">estimated</div>
+        <div class="accent-bar amber"></div>
+      </div>
+      <div class="summary-card">
+        <div class="icon">📅</div>
+        <div class="label">Annual Cost</div>
+        <div class="value" id="annualCost">—</div>
+        <div class="sub">projected</div>
+        <div class="accent-bar teal"></div>
+      </div>
+      <div class="summary-card">
+        <div class="icon">🌍</div>
+        <div class="label">CO₂ Footprint</div>
+        <div class="value" id="co2">—</div>
+        <div class="sub">lbs / month</div>
+        <div class="accent-bar red"></div>
+      </div>
+    </div>
+
+    <!-- Appliance input table -->
+    <div class="card">
+      <div class="card-header">
+        <h3>🏠 Appliances</h3>
+      </div>
+      <table id="applianceTable">
+        <thead>
+          <tr>
+            <th style="width:30%;">Name</th>
+            <th style="width:14%;">Watts</th>
+            <th style="width:14%;">Hours/Day</th>
+            <th style="width:10%;">Qty</th>
+            <th style="width:18%;">Monthly Cost</th>
+            <th style="width:7%;"></th>
+          </tr>
+        </thead>
+        <tbody id="applianceBody">
+          <!-- rows injected by JS -->
+        </tbody>
+      </table>
+      <div class="table-footer">
+        <button class="btn btn-ghost" onclick="addRow()">+ Add Appliance</button>
+        <button class="btn btn-ghost" onclick="loadSample()">Load Sample Home</button>
+        <button class="btn btn-ghost" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+
+    <!-- Tips -->
+    <div class="card" id="tipsCard" style="display:none;">
+      <div class="card-header">
+        <h3>💡 Energy-Saving Recommendations</h3>
+      </div>
+      <ul class="tips-list" id="tipsList"></ul>
+    </div>
+
+    <div id="emptyState" class="card">
+      <div class="empty-state">
+        <div class="emoji">🏠</div>
+        <p><strong>Start by adding appliances</strong></p>
+        <p style="margin-top:0.3rem;">Click a preset in the sidebar or "Add Appliance" to begin.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+  </div>
+
+  <script>
+    const PRESETS = {{ presets|safe }};
+    let rowCount = 0;
+
+    // --- Init ---
+    window.addEventListener('DOMContentLoaded', () => {
+      renderPresets();
+      loadSample();
+    });
+
+    function renderPresets() {
+      const grid = document.getElementById('presetGrid');
+      grid.innerHTML = '';
+      PRESETS.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'preset-btn';
+        btn.textContent = p.name;
+        btn.title = `${p.watts}W · ${p.hours_per_day}h/day`;
+        btn.onclick = () => addRow(p.name, p.watts, p.hours_per_day);
+        grid.appendChild(btn);
+      });
+    }
+
+    function addRow(name = '', watts = '', hours = '') {
+      rowCount++;
+      const tbody = document.getElementById('applianceBody');
+      const tr = document.createElement('tr');
+      tr.id = `row-${rowCount}`;
+      tr.innerHTML = `
+        <td><input type="text" class="name-input" placeholder="Appliance name" value="${name}" /></td>
+        <td><input type="number" min="0" placeholder="W" value="${watts}" /></td>
+        <td><input type="number" min="0" step="0.5" placeholder="hrs" value="${hours}" /></td>
+        <td><input type="number" min="1" value="1" /></td>
+        <td class="cost-cell">—</td>
+        <td><button class="remove-btn" onclick="this.closest('tr').remove(); analyze();">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+
+      // Live recalculation on input
+      tr.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', () => analyze());
+      });
+      document.getElementById('emptyState').style.display = 'none';
+    }
+
+    function loadSample() {
+      document.getElementById('applianceBody').innerHTML = '';
+      const sample = [
+        ['Refrigerator', 150, 24],
+        ['Air Conditioner (central)', 3500, 6],
+        ['Electric Water Heater', 4000, 3],
+        ['LED Light Bulb', 10, 5],
+        ['Clothes Dryer', 3000, 1],
+        ['Desktop Computer', 200, 6],
+      ];
+      sample.forEach(([n, w, h]) => addRow(n, w, h));
+      analyze();
+    }
+
+    function clearAll() {
+      document.getElementById('applianceBody').innerHTML = '';
+      resetSummary();
+      document.getElementById('tipsCard').style.display = 'none';
+      document.getElementById('emptyState').style.display = 'block';
+    }
+
+    function resetSummary() {
+      ['totalKwh', 'totalCost', 'annualCost', 'co2'].forEach(id => {
+        document.getElementById(id).textContent = '—';
+      });
+      document.querySelectorAll('#applianceBody .cost-cell').forEach(c => c.textContent = '—');
+    }
+
+    async function analyze() {
+      const rows = document.querySelectorAll('#applianceBody tr');
+      if (rows.length === 0) {
+        resetSummary();
+        document.getElementById('tipsCard').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'block';
+        return;
+      }
+      document.getElementById('emptyState').style.display = 'none';
+
+      const appliances = [];
+      rows.forEach(tr => {
+        const inputs = tr.querySelectorAll('input');
+        const name = inputs[0].value.trim();
+        const watts = parseFloat(inputs[1].value) || 0;
+        const hours = parseFloat(inputs[2].value) || 0;
+        const qty = parseInt(inputs[3].value) || 1;
+        if (name || watts > 0) {
+          appliances.push({ name: name || 'Unnamed', watts, hours_per_day: hours, quantity: qty });
+        }
+      });
+
+      if (appliances.length === 0) { resetSummary(); return; }
+
+      const rate = parseFloat(document.getElementById('rate').value) || {{ default_rate }};
+
+      const overlay = document.getElementById('loadingOverlay');
+      overlay.classList.add('show');
+
+      try {
+        const resp = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appliances, rate_per_kwh: rate }),
+        });
+        const data = await resp.json();
+        renderResults(data);
+      } catch (e) {
+        console.error('Analysis failed:', e);
+      } finally {
+        overlay.classList.remove('show');
+      }
+    }
+
+    function renderResults(data) {
+      document.getElementById('totalKwh').textContent = data.total_kwh.toLocaleString();
+      document.getElementById('totalCost').textContent = '$' + data.total_cost.toLocaleString();
+      document.getElementById('annualCost').textContent = '$' + data.annual_cost.toLocaleString();
+      document.getElementById('co2').textContent = data.co2_lbs_month.toLocaleString();
+
+      // Fill cost per row
+      const rows = document.querySelectorAll('#applianceBody tr');
+      const applianceCosts = data.appliances;
+      let idx = 0;
+      rows.forEach(tr => {
+        const inputs = tr.querySelectorAll('input');
+        const name = inputs[0].value.trim();
+        const watts = parseFloat(inputs[1].value) || 0;
+        const cell = tr.querySelector('.cost-cell');
+        // Match by name+watts position order
+        if (applianceCosts[idx]) {
+          cell.textContent = '$' + applianceCosts[idx].monthly_cost.toLocaleString();
+          idx++;
+        } else {
+          cell.textContent = '—';
+        }
+      });
+
+      // Tips
+      if (data.tips && data.tips.length > 0) {
+        const tipsList = document.getElementById('tipsList');
+        tipsList.innerHTML = '';
+        data.tips.forEach(tip => {
+          const li = document.createElement('li');
+          li.textContent = tip;
+          tipsList.appendChild(li);
+        });
+        document.getElementById('tipsCard').style.display = 'block';
+      } else {
+        document.getElementById('tipsCard').style.display = 'none';
+      }
+    }
+  </script>
+
+</body>
+</html>
